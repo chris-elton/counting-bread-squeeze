@@ -1,0 +1,574 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no" />
+<title>Count &amp; Squeeze!</title>
+<style>
+  :root {
+    --sky: #BEE9FF;
+    --sky-2: #FFE5F1;
+    --ink: #2D2A4A;
+    --accent: #FF6B9D;
+    --green: #6FCF97;
+    --yellow: #FFD93D;
+    --orange: #FF8C42;
+    --crust: #C68652;
+    --crust-dark: #8C5A2E;
+    --crumb: #F5D8A4;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font-family: 'Comic Sans MS', 'Chalkboard SE', 'Trebuchet MS', sans-serif;
+    color: var(--ink);
+    background: linear-gradient(180deg, var(--sky) 0%, var(--sky-2) 100%);
+    overflow: hidden;
+    touch-action: manipulation;
+  }
+  .stage {
+    position: fixed; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: stretch;
+    padding: 16px;
+    gap: 12px;
+  }
+  .screen { display: none; flex: 1; flex-direction: column; gap: 12px; }
+  .screen.active { display: flex; }
+
+  /* --- Welcome --- */
+  #welcome { align-items: center; justify-content: center; text-align: center; gap: 28px; }
+  .title {
+    font-size: clamp(38px, 7vw, 72px);
+    font-weight: 900;
+    color: var(--ink);
+    text-shadow: 0 4px 0 #fff, 0 6px 0 rgba(0,0,0,0.08);
+    line-height: 1;
+  }
+  .title span.pink { color: var(--accent); }
+  .title span.green { color: var(--green); }
+  .subtitle { font-size: clamp(18px, 2.5vw, 24px); opacity: 0.75; }
+  .big-btn {
+    font: inherit;
+    font-size: clamp(22px, 3vw, 32px);
+    font-weight: 800;
+    border: none;
+    border-radius: 999px;
+    padding: 18px 44px;
+    background: var(--accent);
+    color: white;
+    box-shadow: 0 6px 0 #C44475, 0 10px 20px rgba(0,0,0,0.15);
+    cursor: pointer;
+    transition: transform 0.08s, box-shadow 0.08s;
+  }
+  .big-btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #C44475, 0 4px 10px rgba(0,0,0,0.15); }
+  .preview-row { display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; }
+  .preview-row svg { width: 70px; height: 70px; animation: bob 2s ease-in-out infinite; }
+  .preview-row svg:nth-child(2) { animation-delay: 0.2s; }
+  .preview-row svg:nth-child(3) { animation-delay: 0.4s; }
+  .preview-row svg:nth-child(4) { animation-delay: 0.6s; }
+  .preview-row svg:nth-child(5) { animation-delay: 0.8s; }
+  @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+
+  /* --- Counting screen --- */
+  .question {
+    text-align: center;
+    font-size: clamp(24px, 4vw, 40px);
+    font-weight: 800;
+    margin: 4px 0 0 0;
+  }
+  .scoreboard {
+    position: absolute; top: 14px; right: 18px;
+    background: rgba(255,255,255,0.7);
+    padding: 6px 14px; border-radius: 999px;
+    font-weight: 700; font-size: 16px;
+  }
+  .play-area {
+    flex: 1;
+    background: rgba(255,255,255,0.55);
+    border-radius: 28px;
+    padding: 14px;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    grid-auto-rows: 1fr;
+    gap: 6px;
+    align-content: center;
+    justify-items: center;
+    align-items: center;
+    min-height: 0;
+    overflow: hidden;
+    box-shadow: inset 0 4px 12px rgba(0,0,0,0.05);
+  }
+  .play-area svg {
+    width: 100%; height: 100%;
+    max-width: 90px; max-height: 90px;
+    animation: pop 0.4s cubic-bezier(.34,1.56,.64,1) backwards;
+  }
+  @keyframes pop {
+    from { transform: scale(0) rotate(-30deg); opacity: 0; }
+    to   { transform: scale(1) rotate(var(--rot, 0deg)); opacity: 1; }
+  }
+  .number-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+  }
+  .num-btn {
+    font: inherit;
+    font-size: clamp(22px, 3vw, 30px);
+    font-weight: 900;
+    border: none;
+    border-radius: 16px;
+    padding: 14px 0;
+    background: white;
+    color: var(--ink);
+    box-shadow: 0 4px 0 rgba(0,0,0,0.12);
+    cursor: pointer;
+    transition: transform 0.08s, box-shadow 0.08s, background 0.2s;
+  }
+  .num-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,0.12); }
+  .num-btn.wrong { animation: shake 0.4s; background: #FFD0D0; }
+  .num-btn.right { background: var(--green); color: white; animation: pulse 0.5s; }
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    20% { transform: translateX(-8px); }
+    40% { transform: translateX(8px); }
+    60% { transform: translateX(-6px); }
+    80% { transform: translateX(6px); }
+  }
+  @keyframes pulse {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.15); }
+    100% { transform: scale(1); }
+  }
+
+  /* --- Bread squeeze screen --- */
+  #bread-screen { align-items: center; justify-content: center; gap: 24px; }
+  .bread-prompt {
+    font-size: clamp(26px, 4vw, 42px);
+    font-weight: 900;
+    text-align: center;
+  }
+  .bread-prompt .hint { display: block; font-size: 0.55em; font-weight: 600; opacity: 0.7; margin-top: 4px; }
+  .bread-wrap {
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    width: min(70vw, 460px);
+    height: min(50vh, 320px);
+  }
+  .bread-wrap svg {
+    width: 100%; height: 100%;
+    transform-origin: 50% 80%;
+    transition: transform 0.05s;
+  }
+  .bread-wrap.squeezing svg { animation: squish 0.45s cubic-bezier(.5,1.6,.4,1); }
+  @keyframes squish {
+    0% { transform: scale(1, 1); }
+    18% { transform: scale(1.22, 0.62); }
+    50% { transform: scale(0.92, 1.12); }
+    78% { transform: scale(1.04, 0.96); }
+    100% { transform: scale(1, 1); }
+  }
+  .squeeze-dots {
+    display: flex; gap: 16px;
+  }
+  .squeeze-dots .dot {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.7);
+    border: 4px solid var(--crust-dark);
+    transition: transform 0.2s, background 0.2s;
+  }
+  .squeeze-dots .dot.filled {
+    background: var(--accent);
+    transform: scale(1.2);
+  }
+
+  /* --- Confetti --- */
+  .confetti {
+    position: fixed; pointer-events: none; inset: 0; overflow: hidden; z-index: 100;
+  }
+  .confetti i {
+    position: absolute;
+    width: 12px; height: 18px;
+    top: -20px;
+    animation: fall linear forwards;
+  }
+  @keyframes fall {
+    to { transform: translateY(110vh) rotate(720deg); }
+  }
+
+  /* face for bread */
+  .face-eye, .face-mouth { transition: all 0.15s; }
+</style>
+</head>
+<body>
+
+<!-- SVG library (defs) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <!-- Duck -->
+    <symbol id="duck" viewBox="0 0 100 100">
+      <ellipse cx="56" cy="68" rx="32" ry="22" fill="#FFD93D"/>
+      <ellipse cx="56" cy="68" rx="32" ry="22" fill="none" stroke="#E0AC00" stroke-width="2"/>
+      <circle cx="32" cy="42" r="20" fill="#FFD93D" stroke="#E0AC00" stroke-width="2"/>
+      <polygon points="8,42 26,38 26,50" fill="#FF8C42" stroke="#C7621E" stroke-width="1.5"/>
+      <circle cx="30" cy="38" r="3" fill="#2D2A4A"/>
+      <circle cx="31" cy="37" r="1" fill="white"/>
+      <path d="M82,58 Q92,55 86,72 Z" fill="#FFD93D" stroke="#E0AC00" stroke-width="2"/>
+      <ellipse cx="48" cy="92" rx="6" ry="3" fill="#FF8C42"/>
+      <ellipse cx="64" cy="92" rx="6" ry="3" fill="#FF8C42"/>
+    </symbol>
+
+    <!-- Strawberry -->
+    <symbol id="strawberry" viewBox="0 0 100 100">
+      <path d="M50,28 C20,28 22,55 32,72 C40,86 50,92 50,92 C50,92 60,86 68,72 C78,55 80,28 50,28Z" fill="#E63946" stroke="#A91D2C" stroke-width="2"/>
+      <ellipse cx="38" cy="50" rx="2" ry="3" fill="#FFE066" transform="rotate(-15 38 50)"/>
+      <ellipse cx="50" cy="55" rx="2" ry="3" fill="#FFE066"/>
+      <ellipse cx="62" cy="50" rx="2" ry="3" fill="#FFE066" transform="rotate(15 62 50)"/>
+      <ellipse cx="44" cy="65" rx="2" ry="3" fill="#FFE066" transform="rotate(-10 44 65)"/>
+      <ellipse cx="56" cy="65" rx="2" ry="3" fill="#FFE066" transform="rotate(10 56 65)"/>
+      <ellipse cx="50" cy="78" rx="2" ry="3" fill="#FFE066"/>
+      <path d="M50,30 L36,18 L42,28 L30,22 L40,32 L26,30 L42,36 L50,30Z" fill="#06A77D" stroke="#04764F" stroke-width="1.5"/>
+      <path d="M50,30 L64,18 L58,28 L70,22 L60,32 L74,30 L58,36 L50,30Z" fill="#06A77D" stroke="#04764F" stroke-width="1.5"/>
+    </symbol>
+
+    <!-- Apple -->
+    <symbol id="apple" viewBox="0 0 100 100">
+      <path d="M50,32 C30,28 20,42 22,60 C24,82 42,92 50,88 C58,92 76,82 78,60 C80,42 70,28 50,32Z" fill="#E63946" stroke="#A91D2C" stroke-width="2"/>
+      <path d="M50,32 C50,36 50,40 52,42" stroke="#6B4226" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <ellipse cx="62" cy="30" rx="10" ry="5" fill="#06A77D" stroke="#04764F" stroke-width="1.5" transform="rotate(-25 62 30)"/>
+      <ellipse cx="38" cy="50" rx="6" ry="10" fill="white" opacity="0.35" transform="rotate(-30 38 50)"/>
+    </symbol>
+
+    <!-- Star -->
+    <symbol id="star" viewBox="0 0 100 100">
+      <polygon points="50,8 62,38 94,40 68,60 78,92 50,74 22,92 32,60 6,40 38,38" fill="#FFD93D" stroke="#E0AC00" stroke-width="2.5" stroke-linejoin="round"/>
+      <circle cx="42" cy="48" r="3" fill="#2D2A4A"/>
+      <circle cx="58" cy="48" r="3" fill="#2D2A4A"/>
+      <path d="M44,60 Q50,66 56,60" stroke="#2D2A4A" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    </symbol>
+
+    <!-- Fish -->
+    <symbol id="fish" viewBox="0 0 100 100">
+      <ellipse cx="46" cy="50" rx="32" ry="22" fill="#4ECDC4" stroke="#2A8E87" stroke-width="2"/>
+      <polygon points="74,50 96,28 96,72" fill="#4ECDC4" stroke="#2A8E87" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M30,38 Q40,30 50,38" stroke="#2A8E87" stroke-width="2" fill="none"/>
+      <path d="M30,50 Q40,42 50,50" stroke="#2A8E87" stroke-width="2" fill="none"/>
+      <path d="M30,62 Q40,54 50,62" stroke="#2A8E87" stroke-width="2" fill="none"/>
+      <circle cx="26" cy="44" r="4" fill="white"/>
+      <circle cx="26" cy="44" r="2" fill="#2D2A4A"/>
+    </symbol>
+
+    <!-- Frog -->
+    <symbol id="frog" viewBox="0 0 100 100">
+      <ellipse cx="50" cy="62" rx="36" ry="28" fill="#6FCF97" stroke="#3F8E5B" stroke-width="2"/>
+      <circle cx="32" cy="32" r="14" fill="#6FCF97" stroke="#3F8E5B" stroke-width="2"/>
+      <circle cx="68" cy="32" r="14" fill="#6FCF97" stroke="#3F8E5B" stroke-width="2"/>
+      <circle cx="32" cy="32" r="7" fill="white"/>
+      <circle cx="68" cy="32" r="7" fill="white"/>
+      <circle cx="32" cy="34" r="4" fill="#2D2A4A"/>
+      <circle cx="68" cy="34" r="4" fill="#2D2A4A"/>
+      <path d="M32,66 Q50,82 68,66" stroke="#3F8E5B" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <circle cx="38" cy="58" r="2" fill="#3F8E5B"/>
+      <circle cx="62" cy="58" r="2" fill="#3F8E5B"/>
+    </symbol>
+
+    <!-- Butterfly -->
+    <symbol id="butterfly" viewBox="0 0 100 100">
+      <ellipse cx="50" cy="50" rx="3" ry="22" fill="#2D2A4A"/>
+      <path d="M50,40 C30,20 14,30 18,46 C20,58 36,52 50,50Z" fill="#A06CD5" stroke="#5E2BA5" stroke-width="1.8"/>
+      <path d="M50,50 C36,52 18,60 22,72 C26,84 42,80 50,62Z" fill="#FF6B9D" stroke="#B73670" stroke-width="1.8"/>
+      <path d="M50,40 C70,20 86,30 82,46 C80,58 64,52 50,50Z" fill="#A06CD5" stroke="#5E2BA5" stroke-width="1.8"/>
+      <path d="M50,50 C64,52 82,60 78,72 C74,84 58,80 50,62Z" fill="#FF6B9D" stroke="#B73670" stroke-width="1.8"/>
+      <circle cx="32" cy="36" r="3" fill="#FFD93D"/>
+      <circle cx="68" cy="36" r="3" fill="#FFD93D"/>
+      <circle cx="32" cy="68" r="3" fill="#FFD93D"/>
+      <circle cx="68" cy="68" r="3" fill="#FFD93D"/>
+      <circle cx="50" cy="32" r="3" fill="#2D2A4A"/>
+      <path d="M48,30 Q42,20 40,18" stroke="#2D2A4A" stroke-width="1.5" fill="none"/>
+      <path d="M52,30 Q58,20 60,18" stroke="#2D2A4A" stroke-width="1.5" fill="none"/>
+    </symbol>
+
+    <!-- Balloon -->
+    <symbol id="balloon" viewBox="0 0 100 100">
+      <ellipse cx="50" cy="40" rx="28" ry="34" fill="#FF6B9D" stroke="#B73670" stroke-width="2"/>
+      <ellipse cx="40" cy="30" rx="6" ry="10" fill="white" opacity="0.45"/>
+      <polygon points="46,72 54,72 50,80" fill="#B73670"/>
+      <path d="M50,80 Q44,90 50,98" stroke="#2D2A4A" stroke-width="2" fill="none"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="stage">
+
+  <!-- Welcome screen -->
+  <section id="welcome" class="screen active">
+    <div class="title"><span class="pink">Count</span> &amp; <span class="green">Squeeze</span>!</div>
+    <div class="preview-row">
+      <svg><use href="#duck"/></svg>
+      <svg><use href="#strawberry"/></svg>
+      <svg><use href="#star"/></svg>
+      <svg><use href="#frog"/></svg>
+      <svg><use href="#balloon"/></svg>
+    </div>
+    <div class="subtitle">Count the things, then squeeze the bread!</div>
+    <button class="big-btn" id="start-btn">Let's Play!</button>
+  </section>
+
+  <!-- Counting screen -->
+  <section id="count-screen" class="screen">
+    <div class="scoreboard">Round <span id="round-num">1</span> &middot; 🍞 <span id="bread-count">0</span></div>
+    <h1 class="question" id="question">How many?</h1>
+    <div class="play-area" id="play-area"></div>
+    <div class="number-grid" id="number-grid"></div>
+  </section>
+
+  <!-- Bread screen -->
+  <section id="bread-screen" class="screen">
+    <h1 class="bread-prompt">Squeeze the bread!<span class="hint">Tap it 5 times</span></h1>
+    <div class="bread-wrap" id="bread-wrap">
+      <svg viewBox="0 0 240 160" id="bread-svg">
+        <defs>
+          <linearGradient id="crust" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0" stop-color="#E8B57E"/>
+            <stop offset="1" stop-color="#A56B3E"/>
+          </linearGradient>
+          <radialGradient id="shine" cx="0.3" cy="0.2" r="0.6">
+            <stop offset="0" stop-color="#fff" stop-opacity="0.5"/>
+            <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <!-- shadow under bread -->
+        <ellipse cx="120" cy="148" rx="90" ry="8" fill="#000" opacity="0.15"/>
+        <!-- bread body -->
+        <path d="M30,110 C30,60 70,40 120,40 C170,40 210,60 210,110 C210,135 180,145 120,145 C60,145 30,135 30,110Z"
+              fill="url(#crust)" stroke="#7B4A24" stroke-width="3"/>
+        <!-- score lines on top -->
+        <path d="M55,80 Q65,68 75,80" stroke="#7B4A24" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <path d="M85,72 Q95,60 105,72" stroke="#7B4A24" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <path d="M115,68 Q125,56 135,68" stroke="#7B4A24" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <path d="M145,72 Q155,60 165,72" stroke="#7B4A24" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <path d="M175,80 Q185,68 195,80" stroke="#7B4A24" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <!-- highlight -->
+        <ellipse cx="80" cy="65" rx="50" ry="20" fill="url(#shine)"/>
+        <!-- face -->
+        <g id="bread-face">
+          <ellipse class="face-eye" id="eye-left" cx="95" cy="105" rx="5" ry="6" fill="#2D2A4A"/>
+          <ellipse class="face-eye" id="eye-right" cx="145" cy="105" rx="5" ry="6" fill="#2D2A4A"/>
+          <path class="face-mouth" id="mouth" d="M105,125 Q120,135 135,125" stroke="#2D2A4A" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+          <ellipse cx="80" cy="118" rx="6" ry="3" fill="#FF9CB8" opacity="0.7"/>
+          <ellipse cx="160" cy="118" rx="6" ry="3" fill="#FF9CB8" opacity="0.7"/>
+        </g>
+      </svg>
+    </div>
+    <div class="squeeze-dots" id="squeeze-dots">
+      <div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div>
+    </div>
+  </section>
+
+</div>
+
+<div class="confetti" id="confetti"></div>
+
+<script>
+const OBJECTS = ['duck', 'strawberry', 'apple', 'star', 'fish', 'frog', 'butterfly', 'balloon'];
+const NAMES = {
+  duck: 'ducks', strawberry: 'strawberries', apple: 'apples', star: 'stars',
+  fish: 'fish', frog: 'frogs', butterfly: 'butterflies', balloon: 'balloons'
+};
+
+const state = {
+  round: 0,
+  breadSqueezes: 0,
+  totalBread: 0,
+  answer: 0,
+  currentObj: null,
+  squeezesNeeded: 5,
+  squeezesDone: 0,
+  audioCtx: null,
+};
+
+// --- Audio (Web Audio synth, no files needed) ---
+function ac() {
+  if (!state.audioCtx) {
+    try { state.audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+    catch(e) { return null; }
+  }
+  return state.audioCtx;
+}
+function tone(freq, dur=0.15, type='sine', vol=0.2) {
+  const ctx = ac(); if (!ctx) return;
+  const o = ctx.createOscillator();
+  const g = ctx.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.value = vol;
+  g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+  o.connect(g); g.connect(ctx.destination);
+  o.start(); o.stop(ctx.currentTime + dur);
+}
+function squishSound() {
+  const ctx = ac(); if (!ctx) return;
+  const o = ctx.createOscillator();
+  const g = ctx.createGain();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(220, ctx.currentTime);
+  o.frequency.exponentialRampToValueAtTime(660, ctx.currentTime + 0.12);
+  o.frequency.exponentialRampToValueAtTime(180, ctx.currentTime + 0.28);
+  g.gain.value = 0.25;
+  g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
+  o.connect(g); g.connect(ctx.destination);
+  o.start(); o.stop(ctx.currentTime + 0.3);
+}
+function correctSound() {
+  tone(523, 0.1, 'triangle', 0.2);
+  setTimeout(() => tone(659, 0.1, 'triangle', 0.2), 100);
+  setTimeout(() => tone(784, 0.18, 'triangle', 0.2), 200);
+}
+function wrongSound() { tone(220, 0.15, 'square', 0.15); }
+
+// --- Screen switching ---
+function show(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+// --- Counting round ---
+function newRound() {
+  state.round++;
+  state.answer = 1 + Math.floor(Math.random() * 15);
+  // pick a different object than last time
+  let obj;
+  do { obj = OBJECTS[Math.floor(Math.random() * OBJECTS.length)]; }
+  while (obj === state.currentObj && OBJECTS.length > 1);
+  state.currentObj = obj;
+
+  document.getElementById('round-num').textContent = state.round;
+  document.getElementById('question').textContent = `How many ${NAMES[obj]}?`;
+
+  const area = document.getElementById('play-area');
+  area.innerHTML = '';
+  // Layout grid sizing: pick rows/cols that fit count <=15
+  const n = state.answer;
+  const cols = Math.min(5, Math.max(1, Math.ceil(Math.sqrt(n * 1.5))));
+  area.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+
+  for (let i = 0; i < n; i++) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 100 100');
+    const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    use.setAttribute('href', '#' + obj);
+    svg.appendChild(use);
+    const rot = (Math.random() * 30 - 15).toFixed(1);
+    svg.style.setProperty('--rot', rot + 'deg');
+    svg.style.animationDelay = (i * 0.05) + 's';
+    area.appendChild(svg);
+  }
+
+  // Number grid
+  const grid = document.getElementById('number-grid');
+  grid.innerHTML = '';
+  for (let i = 1; i <= 15; i++) {
+    const b = document.createElement('button');
+    b.className = 'num-btn';
+    b.textContent = i;
+    b.addEventListener('click', () => guess(i, b));
+    grid.appendChild(b);
+  }
+
+  show('count-screen');
+}
+
+function guess(n, btn) {
+  if (n === state.answer) {
+    btn.classList.add('right');
+    correctSound();
+    setTimeout(startBreadRound, 700);
+  } else {
+    btn.classList.add('wrong');
+    wrongSound();
+    btn.disabled = true;
+    setTimeout(() => { btn.classList.remove('wrong'); btn.disabled = false; }, 600);
+  }
+}
+
+// --- Bread squeeze ---
+function startBreadRound() {
+  state.squeezesDone = 0;
+  updateDots();
+  resetFace();
+  show('bread-screen');
+}
+
+function updateDots() {
+  const dots = document.querySelectorAll('#squeeze-dots .dot');
+  dots.forEach((d, i) => {
+    d.classList.toggle('filled', i < state.squeezesDone);
+  });
+}
+
+function setFace(squeezing) {
+  const eyeL = document.getElementById('eye-left');
+  const eyeR = document.getElementById('eye-right');
+  const mouth = document.getElementById('mouth');
+  if (squeezing) {
+    eyeL.setAttribute('ry', '1');
+    eyeR.setAttribute('ry', '1');
+    mouth.setAttribute('d', 'M105,128 Q120,118 135,128');
+  } else {
+    eyeL.setAttribute('ry', '6');
+    eyeR.setAttribute('ry', '6');
+    mouth.setAttribute('d', 'M105,125 Q120,135 135,125');
+  }
+}
+function resetFace() { setFace(false); }
+
+const breadWrap = document.getElementById('bread-wrap');
+breadWrap.addEventListener('click', () => {
+  if (state.squeezesDone >= state.squeezesNeeded) return;
+  breadWrap.classList.remove('squeezing');
+  void breadWrap.offsetWidth; // restart animation
+  breadWrap.classList.add('squeezing');
+  setFace(true);
+  squishSound();
+  setTimeout(() => setFace(false), 220);
+
+  state.squeezesDone++;
+  state.totalBread++;
+  document.getElementById('bread-count').textContent = state.totalBread;
+  updateDots();
+
+  if (state.squeezesDone >= state.squeezesNeeded) {
+    setTimeout(() => {
+      celebrate();
+      setTimeout(newRound, 1300);
+    }, 500);
+  }
+});
+
+// --- Confetti ---
+function celebrate() {
+  const colors = ['#FF6B9D', '#FFD93D', '#6FCF97', '#4ECDC4', '#A06CD5', '#FF8C42'];
+  const c = document.getElementById('confetti');
+  for (let i = 0; i < 40; i++) {
+    const piece = document.createElement('i');
+    piece.style.left = Math.random() * 100 + 'vw';
+    piece.style.background = colors[Math.floor(Math.random() * colors.length)];
+    piece.style.animationDuration = (1.5 + Math.random() * 1.5) + 's';
+    piece.style.animationDelay = (Math.random() * 0.3) + 's';
+    piece.style.transform = `rotate(${Math.random()*360}deg)`;
+    c.appendChild(piece);
+    setTimeout(() => piece.remove(), 3500);
+  }
+}
+
+document.getElementById('start-btn').addEventListener('click', () => {
+  ac(); // unlock audio on first user gesture
+  state.round = 0;
+  state.totalBread = 0;
+  document.getElementById('bread-count').textContent = '0';
+  newRound();
+});
+</script>
+</body>
+</html>
